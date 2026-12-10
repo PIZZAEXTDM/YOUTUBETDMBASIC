@@ -22,7 +22,6 @@
 
         private void InitializeComponent()
         {
-            this.picMiniatura = new System.Windows.Forms.PictureBox();
             this.lblTitulo = new System.Windows.Forms.Label();
             this.lblCalidad = new System.Windows.Forms.Label();
             this.lblRuta = new System.Windows.Forms.Label();
@@ -32,18 +31,9 @@
             this.btnCarpeta = new System.Windows.Forms.Button();
             this.btnAbrirArchivo = new System.Windows.Forms.Button();
             this.btnEliminar = new System.Windows.Forms.Label();
+            this.picMiniatura = new System.Windows.Forms.PictureBox();
             ((System.ComponentModel.ISupportInitialize)(this.picMiniatura)).BeginInit();
             this.SuspendLayout();
-            // 
-            // picMiniatura
-            // 
-            this.picMiniatura.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(30)))), ((int)(((byte)(32)))), ((int)(((byte)(40)))));
-            this.picMiniatura.Location = new System.Drawing.Point(14, 14);
-            this.picMiniatura.Name = "picMiniatura";
-            this.picMiniatura.Size = new System.Drawing.Size(220, 143);
-            this.picMiniatura.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
-            this.picMiniatura.TabIndex = 0;
-            this.picMiniatura.TabStop = false;
             // 
             // lblTitulo
             // 
@@ -98,7 +88,7 @@
             // 
             this.lblTamano.Font = new System.Drawing.Font("Segoe UI", 8F);
             this.lblTamano.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(165)))), ((int)(((byte)(170)))), ((int)(((byte)(185)))));
-            this.lblTamano.Location = new System.Drawing.Point(550, 91);
+            this.lblTamano.Location = new System.Drawing.Point(560, 91);
             this.lblTamano.Name = "lblTamano";
             this.lblTamano.Size = new System.Drawing.Size(180, 18);
             this.lblTamano.TabIndex = 6;
@@ -141,15 +131,18 @@
             this.btnAbrirArchivo.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnAbrirArchivo.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
             this.btnAbrirArchivo.ForeColor = System.Drawing.Color.White;
-            this.btnAbrirArchivo.Location = new System.Drawing.Point(248, 140);
+            this.btnAbrirArchivo.Location = new System.Drawing.Point(248, 143);
             this.btnAbrirArchivo.Name = "btnAbrirArchivo";
-            this.btnAbrirArchivo.Size = new System.Drawing.Size(150, 37);
+            this.btnAbrirArchivo.Size = new System.Drawing.Size(144, 34);
             this.btnAbrirArchivo.TabIndex = 9;
             this.btnAbrirArchivo.Text = "▶ Abrir archivo";
             this.btnAbrirArchivo.UseVisualStyleBackColor = false;
+            this.btnAbrirArchivo.MouseEnter += new System.EventHandler(this.btnAbrirArchivo_MouseEnter);
+            this.btnAbrirArchivo.MouseLeave += new System.EventHandler(this.btnAbrirArchivo_MouseLeave);
             // 
             // btnEliminar
             // 
+            this.btnEliminar.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnEliminar.AutoSize = true;
             this.btnEliminar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnEliminar.Font = new System.Drawing.Font("Segoe UI", 20.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -161,6 +154,16 @@
             this.btnEliminar.Text = "X";
             this.btnEliminar.MouseEnter += new System.EventHandler(this.btnEliminar_MouseEnter);
             this.btnEliminar.MouseLeave += new System.EventHandler(this.btnEliminar_MouseLeave);
+            // 
+            // picMiniatura
+            // 
+            this.picMiniatura.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(30)))), ((int)(((byte)(32)))), ((int)(((byte)(40)))));
+            this.picMiniatura.Location = new System.Drawing.Point(14, 14);
+            this.picMiniatura.Name = "picMiniatura";
+            this.picMiniatura.Size = new System.Drawing.Size(220, 143);
+            this.picMiniatura.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
+            this.picMiniatura.TabIndex = 0;
+            this.picMiniatura.TabStop = false;
             // 
             // Form3
             // 

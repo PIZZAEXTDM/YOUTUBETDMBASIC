@@ -8,6 +8,12 @@ namespace YOUTUBE
 {
     public partial class Form4 : Form
     {
+        public const string DefaultHost = "localhost";
+        public const int DefaultPort = 3306;
+        public const string DefaultUser = "root";
+        public const string DefaultPass = "";
+        public const string DefaultDbName = "contains";
+
         public string CarpetaDescargas { get; private set; }
         public string CarpetaHerramientas { get; private set; }
 
@@ -63,11 +69,13 @@ namespace YOUTUBE
 
             _mySqlCfg = MySqlConfiguracion.Cargar();
             chkMySQL.Checked = _mySqlCfg.Habilitado;
-            txtHost.Text = _mySqlCfg.Host;
-            txtUser.Text = _mySqlCfg.Usuario;
-            txtPass.Text = _mySqlCfg.Password;
-            txtPort.Text = _mySqlCfg.Puerto.ToString();
+            txtHost.Text = string.IsNullOrWhiteSpace(_mySqlCfg.Host) ? DefaultHost : _mySqlCfg.Host;
+            txtUser.Text = string.IsNullOrWhiteSpace(_mySqlCfg.Usuario) ? DefaultUser : _mySqlCfg.Usuario;
+            txtPass.Text = _mySqlCfg.Password ?? DefaultPass;
+            txtPort.Text = (_mySqlCfg.Puerto > 0 ? _mySqlCfg.Puerto : DefaultPort).ToString();
             chkMantenerPngs.Checked = _mySqlCfg.MantenerPngs;
+            if (txtDbName != null)
+                txtDbName.Text = DefaultDbName;
 
             chkMySQL.CheckedChanged += (s, e) => MostrarOcultarBloqueMySql();
             txtHost.TextChanged += (s, e) => RefrescarTipoServidor();
@@ -138,8 +146,7 @@ namespace YOUTUBE
                    && Directory.Exists(ruta)
                    && File.Exists(Path.Combine(ruta, "yt-dlp.exe"));
             lblHerramientasAviso.Visible = !ok;
-            lblHerramientasAviso.Text = ok ? ""
-                : "⚠ No se encontró yt-dlp.exe en esa carpeta.";
+            lblHerramientasAviso.Text = ok ? "" : "⚠ No se encontró yt-dlp.exe en esa carpeta.";
         }
 
         private void MostrarOcultarBloqueMySql()
@@ -161,7 +168,7 @@ namespace YOUTUBE
 
         private void RefrescarTipoServidor()
         {
-            var tmp = new MySqlConfiguracion { Host = txtHost.Text?.Trim() ?? "" };
+            var tmp = new MySqlConfiguracion { Host = txtHost.Text?.Trim() ?? DefaultHost };
             bool online = tmp.Tipo == MySqlConfiguracion.TipoServidor.Online;
             lblTipoServidor.Text = online ? "🌐 Servidor ONLINE" : "🏠 Servidor LOCAL";
             lblTipoServidor.ForeColor = online
@@ -169,37 +176,55 @@ namespace YOUTUBE
                 : Color.FromArgb(120, 200, 140);
         }
 
-        private void ProbarMySql()
+        public static bool ProbarConexionConfiguracion(MySqlConfiguracion cfg, out string detalle)
         {
-            var cfg = new MySqlConfiguracion
+            detalle = "";
+            if (cfg == null)
             {
-                Habilitado = chkMySQL.Checked,
-                Host = txtHost.Text?.Trim() ?? "",
-                Usuario = txtUser.Text?.Trim() ?? "",
-                Password = txtPass.Text ?? "",
-                Puerto = int.TryParse(txtPort.Text, out var p) ? p : 3306
-            };
-
+                detalle = "Configuración nula.";
+                return false;
+            }
             if (!cfg.Validar(out string err))
             {
-                MessageBox.Show(this, "Configuración inválida:\n" + err, "MySQL",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                detalle = err;
+                return false;
             }
-
             string cs = $"Server={cfg.Host};Port={cfg.Puerto};User ID={cfg.Usuario};Password={cfg.Password};SslMode=None;Connection Timeout=5;";
             try
             {
                 using (var conn = new MySqlConnection(cs))
                 {
                     conn.Open();
-                    MessageBox.Show(this, "✅ Conexión OK.\nServidor: " + conn.ServerVersion,
-                        "MySQL", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    detalle = "Servidor: " + conn.ServerVersion;
+                    return true;
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "❌ No se pudo conectar:\n" + ex.Message, "MySQL",
+                detalle = ex.Message;
+                return false;
+            }
+        }
+
+        private void ProbarMySql()
+        {
+            var cfg = new MySqlConfiguracion
+            {
+                Habilitado = chkMySQL.Checked,
+                Host = string.IsNullOrWhiteSpace(txtHost.Text) ? DefaultHost : txtHost.Text.Trim(),
+                Usuario = string.IsNullOrWhiteSpace(txtUser.Text) ? DefaultUser : txtUser.Text.Trim(),
+                Password = txtPass.Text ?? DefaultPass,
+                Puerto = int.TryParse(txtPort.Text, out var p) && p > 0 ? p : DefaultPort
+            };
+
+            if (ProbarConexionConfiguracion(cfg, out string detalle))
+            {
+                MessageBox.Show(this, "✅ Conexión OK.\n" + detalle, "MySQL",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show(this, "❌ No se pudo conectar:\n" + detalle, "MySQL",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -240,10 +265,10 @@ namespace YOUTUBE
                 _mySqlCfg = new MySqlConfiguracion
                 {
                     Habilitado = true,
-                    Host = txtHost.Text?.Trim() ?? "",
-                    Usuario = txtUser.Text?.Trim() ?? "",
-                    Password = txtPass.Text ?? "",
-                    Puerto = int.TryParse(txtPort.Text, out var pp) ? pp : 3306,
+                    Host = string.IsNullOrWhiteSpace(txtHost.Text) ? DefaultHost : txtHost.Text.Trim(),
+                    Usuario = string.IsNullOrWhiteSpace(txtUser.Text) ? DefaultUser : txtUser.Text.Trim(),
+                    Password = txtPass.Text ?? DefaultPass,
+                    Puerto = int.TryParse(txtPort.Text, out var pp) && pp > 0 ? pp : DefaultPort,
                     MantenerPngs = chkMantenerPngs.Checked
                 };
                 if (!_mySqlCfg.Validar(out string errMySql))
@@ -253,15 +278,49 @@ namespace YOUTUBE
                     return;
                 }
                 _mySqlCfg.Guardar();
+
+                if (!ProbarConexionConfiguracion(_mySqlCfg, out string errConn))
+                {
+                    MessageBox.Show(this, "⚠ Guardado, pero la prueba automática de conexión falló:\n" + errConn,
+                        "MySQL", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
             else
             {
-                _mySqlCfg = new MySqlConfiguracion { Habilitado = false, MantenerPngs = false };
+                _mySqlCfg = new MySqlConfiguracion
+                {
+                    Habilitado = false,
+                    Host = string.IsNullOrWhiteSpace(txtHost.Text) ? DefaultHost : txtHost.Text.Trim(),
+                    Usuario = string.IsNullOrWhiteSpace(txtUser.Text) ? DefaultUser : txtUser.Text.Trim(),
+                    Password = txtPass.Text ?? DefaultPass,
+                    Puerto = int.TryParse(txtPort.Text, out var pp) && pp > 0 ? pp : DefaultPort,
+                    MantenerPngs = false
+                };
                 _mySqlCfg.Guardar();
             }
 
             this.DialogResult = DialogResult.OK;
             this.Close();
+        }
+
+        private void btnExaminarDescargas_MouseEnter(object sender, EventArgs e)
+        {
+            btnExaminarDescargas.BackColor = Color.Red;
+        }
+
+        private void btnExaminarDescargas_MouseLeave(object sender, EventArgs e)
+        {
+            btnExaminarDescargas.BackColor= Color.FromArgb(55, 58, 72);
+        }
+
+        private void btnExaminarHerramientas_MouseEnter(object sender, EventArgs e)
+        {
+            btnExaminarHerramientas.BackColor = Color.Red;
+        }
+
+        private void btnExaminarHerramientas_MouseLeave(object sender, EventArgs e)
+        {
+            btnExaminarHerramientas.BackColor = Color.FromArgb(55, 58, 72);
         }
     }
 }

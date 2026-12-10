@@ -11,18 +11,19 @@ namespace YOUTUBE
         private const string REG_CONFIG = @"Software\YOUTUBEDownloader\Config";
         private const string KEY_DESCARGAS = "CarpetaDescargas";
         private const string KEY_HERRAMIENTAS = "CarpetaHerramientas";
+        private const string KEY_SERVIDORWEB = "CarpetaServidorWeb";
 
         private static bool _atributosAplicados = false;
 
-        // ── Propiedades ──────────────────────────────────────────────
         public static string CarpetaDescargas { get; private set; }
         public static string CarpetaHerramientas { get; private set; }
+        public static string CarpetaServidorWeb { get; private set; } = "";
 
-        // ── Carga inicial ────────────────────────────────────────────
         public static void Cargar()
         {
             string desc;
             string herr;
+            string web;
             bool cambio = false;
 
             using (var key = Registry.CurrentUser.CreateSubKey(REG_CONFIG))
@@ -30,10 +31,12 @@ namespace YOUTUBE
                 if (key == null) return;
                 desc = key.GetValue(KEY_DESCARGAS, "") as string ?? "";
                 herr = key.GetValue(KEY_HERRAMIENTAS, "") as string ?? "";
+                web  = key.GetValue(KEY_SERVIDORWEB, "") as string ?? "";
             }
 
             try { desc = string.IsNullOrWhiteSpace(desc) ? "" : Path.GetFullPath(desc); } catch { desc = ""; }
             try { herr = string.IsNullOrWhiteSpace(herr) ? "" : Path.GetFullPath(herr); } catch { herr = ""; }
+            try { web  = string.IsNullOrWhiteSpace(web)  ? "" : Path.GetFullPath(web);  } catch { web  = ""; }
 
             if (string.IsNullOrWhiteSpace(desc))
             {
@@ -63,11 +66,13 @@ namespace YOUTUBE
             }
 
             if (!string.Equals(desc, CarpetaDescargas, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(herr, CarpetaHerramientas, StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(herr, CarpetaHerramientas, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(web, CarpetaServidorWeb, StringComparison.OrdinalIgnoreCase))
                 cambio = true;
 
             CarpetaDescargas = desc;
             CarpetaHerramientas = herr;
+            CarpetaServidorWeb = web;
 
             if (cambio)
             {
@@ -75,17 +80,33 @@ namespace YOUTUBE
                 {
                     key?.SetValue(KEY_DESCARGAS, CarpetaDescargas);
                     key?.SetValue(KEY_HERRAMIENTAS, CarpetaHerramientas);
+                    key?.SetValue(KEY_SERVIDORWEB, CarpetaServidorWeb);
                 }
             }
 
             try { Directory.CreateDirectory(CarpetaDescargas); } catch { }
             try { Directory.CreateDirectory(Path.Combine(CarpetaDescargas, "png")); } catch { }
 
+            // ═══ DbConfig.Init protegido: nunca debe tumbar la app ═══
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(CarpetaServidorWeb))
+                {
+                    string cfg = DbConfig.RutaConfigEnCarpeta(CarpetaServidorWeb);
+                    if (!string.IsNullOrEmpty(cfg)) DbConfig.Init(cfg);
+                }
+            }
+            catch (Exception ex) { Debug.WriteLine("[PathManager] DbConfig.Init: " + ex); }
+
             AplicarAtributos();
         }
 
-        // ── Guardar ──────────────────────────────────────────────────
         public static void Guardar(string carpetaDescargas, string carpetaHerramientas)
+        {
+            Guardar(carpetaDescargas, carpetaHerramientas, CarpetaServidorWeb);
+        }
+
+        public static void Guardar(string carpetaDescargas, string carpetaHerramientas, string carpetaServidorWeb)
         {
             string d = string.IsNullOrWhiteSpace(carpetaDescargas)
                 ? CarpetaDescargas
@@ -93,12 +114,17 @@ namespace YOUTUBE
             string h = string.IsNullOrWhiteSpace(carpetaHerramientas)
                 ? CarpetaHerramientas
                 : SafeFullPath(carpetaHerramientas);
+            string w = string.IsNullOrWhiteSpace(carpetaServidorWeb)
+                ? CarpetaServidorWeb
+                : SafeFullPath(carpetaServidorWeb);
 
             bool cambio = !string.Equals(d, CarpetaDescargas, StringComparison.OrdinalIgnoreCase)
-                       || !string.Equals(h, CarpetaHerramientas, StringComparison.OrdinalIgnoreCase);
+                       || !string.Equals(h, CarpetaHerramientas, StringComparison.OrdinalIgnoreCase)
+                       || !string.Equals(w, CarpetaServidorWeb, StringComparison.OrdinalIgnoreCase);
 
             CarpetaDescargas = d;
             CarpetaHerramientas = h;
+            CarpetaServidorWeb = w;
 
             if (cambio)
             {
@@ -106,21 +132,26 @@ namespace YOUTUBE
                 {
                     key?.SetValue(KEY_DESCARGAS, CarpetaDescargas);
                     key?.SetValue(KEY_HERRAMIENTAS, CarpetaHerramientas);
+                    key?.SetValue(KEY_SERVIDORWEB, CarpetaServidorWeb);
                 }
             }
 
             try { Directory.CreateDirectory(CarpetaDescargas); } catch { }
             try { Directory.CreateDirectory(Path.Combine(CarpetaDescargas, "png")); } catch { }
 
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(CarpetaServidorWeb))
+                {
+                    string cfg = DbConfig.RutaConfigEnCarpeta(CarpetaServidorWeb);
+                    if (!string.IsNullOrEmpty(cfg)) DbConfig.Init(cfg);
+                }
+            }
+            catch (Exception ex) { Debug.WriteLine("[PathManager] DbConfig.Init: " + ex); }
+
             AplicarAtributos();
         }
 
-        // ── NUEVO: forzar CarpetaHerramientas (usado por Form1 al inicio) ──
-        /// <summary>
-        /// Fuerza la carpeta de herramientas y la persiste en el registro.
-        /// Se usa cuando el .exe detecta que yt-dlp.exe está junto a él,
-        /// o cuando el usuario arrastra la carpeta.
-        /// </summary>
         public static void ConfigurarCarpetaHerramientas(string carpeta)
         {
             if (string.IsNullOrWhiteSpace(carpeta)) return;
@@ -129,7 +160,6 @@ namespace YOUTUBE
             string nueva = SafeFullPath(carpeta);
             if (string.Equals(nueva, CarpetaHerramientas, StringComparison.OrdinalIgnoreCase))
             {
-                // Mismo path: solo asegurar atributos de críticos
                 AplicarVisiblesCriticosSiempre();
                 return;
             }
@@ -141,7 +171,34 @@ namespace YOUTUBE
             AplicarAtributos();
         }
 
-        // ── Reset de rutas ───────────────────────────────────────────
+        public static void ConfigurarCarpetaServidorWeb(string carpeta)
+        {
+            if (string.IsNullOrWhiteSpace(carpeta)) return;
+
+            string nueva = SafeFullPath(carpeta);
+            if (string.Equals(nueva, CarpetaServidorWeb, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    string cfg = DbConfig.RutaConfigEnCarpeta(nueva);
+                    if (!string.IsNullOrEmpty(cfg)) DbConfig.Init(cfg);
+                }
+                catch (Exception ex) { Debug.WriteLine("[PathManager] DbConfig.Init: " + ex); }
+                return;
+            }
+
+            CarpetaServidorWeb = nueva;
+            using (var key = Registry.CurrentUser.CreateSubKey(REG_CONFIG))
+                key?.SetValue(KEY_SERVIDORWEB, CarpetaServidorWeb);
+
+            try
+            {
+                string cfg = DbConfig.RutaConfigEnCarpeta(nueva);
+                if (!string.IsNullOrEmpty(cfg)) DbConfig.Init(cfg);
+            }
+            catch (Exception ex) { Debug.WriteLine("[PathManager] DbConfig.Init: " + ex); }
+        }
+
         public static void Reset()
         {
             try
@@ -152,6 +209,7 @@ namespace YOUTUBE
                     {
                         try { key.DeleteValue(KEY_DESCARGAS, false); } catch { }
                         try { key.DeleteValue(KEY_HERRAMIENTAS, false); } catch { }
+                        try { key.DeleteValue(KEY_SERVIDORWEB, false); } catch { }
                     }
                 }
             }
@@ -159,11 +217,11 @@ namespace YOUTUBE
 
             CarpetaDescargas = null;
             CarpetaHerramientas = null;
+            CarpetaServidorWeb = "";
             _atributosAplicados = false;
             Cargar();
         }
 
-        // ── Descubrir herramientas ───────────────────────────────────
         public static bool IntentarDescubrirHerramientas(string carpetaCandidata)
         {
             if (string.IsNullOrWhiteSpace(carpetaCandidata)) return false;
@@ -191,13 +249,16 @@ namespace YOUTUBE
                 && File.Exists(Path.Combine(CarpetaHerramientas, "yt-dlp.exe"));
         }
 
-        // ── Atributos ────────────────────────────────────────────────
+        public static bool ConfiguracionBdLista()
+        {
+            return !string.IsNullOrWhiteSpace(CarpetaServidorWeb)
+                && DbConfig.TieneDatosCompletos();
+        }
+
+        // ── Atributos ────────────────────────────────────────────
         public static void AplicarAtributos()
         {
-            // 1) CRÍTICO: cookies.txt y libwebp_x64.dll SIEMPRE visibles, en cada llamada
             AplicarVisiblesCriticosSiempre();
-
-            // 2) El resto, una sola vez por sesión
             if (_atributosAplicados) return;
             _atributosAplicados = true;
 
@@ -205,16 +266,23 @@ namespace YOUTUBE
             {
                 string pngDir = Path.Combine(CarpetaDescargas, "png");
                 if (Directory.Exists(pngDir))
-                    Atribuir(pngDir, "+s +h +r");
+                    Atribuir(pngDir, "+s +h");
 
-                // Binarios que SÍ se ocultan (sin libwebp_x64.dll ni cookies.txt)
                 if (!string.IsNullOrWhiteSpace(CarpetaHerramientas) && Directory.Exists(CarpetaHerramientas))
                 {
-                    string[] ocultar = { "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "deno.exe" };
+                    string[] ocultar = {
+                        "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe", "deno.exe",
+                        "System.Text.Json.dll", "System.Text.Encodings.Web.dll",
+                        "System.Memory.dll", "System.Buffers.dll",
+                        "System.Runtime.CompilerServices.Unsafe.dll",
+                        "System.Numerics.Vectors.dll",
+                        "System.Threading.Tasks.Extensions.dll",
+                        "Microsoft.Bcl.AsyncInterfaces.dll"
+                    };
                     foreach (var n in ocultar)
                     {
                         string f = Path.Combine(CarpetaHerramientas, n);
-                        if (File.Exists(f)) Atribuir(f, "+s +h +r");
+                        if (File.Exists(f)) Atribuir(f, "+s +h");
                     }
                 }
             }
@@ -230,9 +298,8 @@ namespace YOUTUBE
             {
                 if (string.IsNullOrWhiteSpace(CarpetaHerramientas)) return;
                 if (!Directory.Exists(CarpetaHerramientas)) return;
-
                 DesocultarArchivo(Path.Combine(CarpetaHerramientas, "cookies.txt"));
-                DesocultarArchivo(Path.Combine(CarpetaHerramientas, "libwebp_x64.dll"));
+                
             }
             catch (Exception ex)
             {
@@ -245,23 +312,22 @@ namespace YOUTUBE
             if (string.IsNullOrEmpty(ruta)) return;
             if (!File.Exists(ruta)) return;
 
-            Atribuir(ruta, "-s -h -r");
+            Atribuir(ruta, "-s -h");
 
             if (EstaOcultoOSistema(ruta))
             {
                 try
                 {
                     var attrs = File.GetAttributes(ruta);
-                    attrs &= ~(FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReadOnly);
+                    attrs &= ~(FileAttributes.Hidden | FileAttributes.System);
                     File.SetAttributes(ruta, attrs);
                 }
                 catch (Exception ex)
                 {
                     Debug.WriteLine("[PathManager] SetAttributes falló para " + ruta + ": " + ex.Message);
                 }
-
                 if (EstaOcultoOSistema(ruta))
-                    Atribuir(ruta, "-s -h -r");
+                    Atribuir(ruta, "-s -h");
             }
         }
 
@@ -271,8 +337,7 @@ namespace YOUTUBE
             {
                 var attrs = File.GetAttributes(ruta);
                 return (attrs & FileAttributes.Hidden) != 0
-                    || (attrs & FileAttributes.System) != 0
-                    || (attrs & FileAttributes.ReadOnly) != 0;
+                    || (attrs & FileAttributes.System) != 0;
             }
             catch { return false; }
         }

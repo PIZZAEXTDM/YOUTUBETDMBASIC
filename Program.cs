@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace YOUTUBE
@@ -8,11 +11,32 @@ namespace YOUTUBE
         [STAThread]
         static void Main()
         {
-            // La DLL se gestiona sola al primer uso (constructor estático de WebP).
-        
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            // ═══ Captura global de excepciones ═══
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => MostrarError("ThreadException", e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                MostrarError("UnhandledException", e.ExceptionObject as Exception);
+
+            try
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new Form1());
+            }
+            catch (Exception ex)
+            {
+                MostrarError("Main", ex);
+            }
         }
+
+        private static void MostrarError(string contexto, Exception ex)
+        {
+            try
+            {
+               
+            }
+            catch { }
+
+           }
     }
 }

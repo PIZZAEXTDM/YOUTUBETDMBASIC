@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
-
+using System.Runtime.InteropServices;
 namespace YOUTUBE
 {
     public partial class Form3 : UserControl
@@ -11,17 +11,40 @@ namespace YOUTUBE
         public static readonly Color BgCard = Color.FromArgb(42, 45, 56);
         public static readonly Color BgCardHover = Color.FromArgb(50, 54, 68);
 
+        // ═══ HOVER AMARILLO SEMITRANSPARENTE ═══
+        private static readonly Color AmarilloHover = Color.FromArgb(70, 220, 210, 60);
+        private bool _hoverActivo = false;
+
         public event EventHandler BotonAbrirCarpetaClick;
         public event EventHandler BotonAbrirArchivoClick;
         public event EventHandler BotonEliminarClick;
         public event EventHandler<UrlDroppedEventArgs> UrlDropped;
 
+        [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
+        private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect,
+                                                        int nRightRect, int nBottomRect,
+                                                        int nWidthEllipse, int nHeightEllipse);
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // ═══ NUEVO: Base64 de imagen de respaldo (placeholder manual) ═══
+        // ═══════════════════════════════════════════════════════════════════════
+        // Propiedad para asignar el Base64 PNG/JPG que se usará cuando el archivo
+        // PNG no exista (perdido o extraviado). El usuario lo llena manualmente.
+        // NO incluir texto Base64 aquí: solo la lógica de decodificación.
+        public string ImagenBase64 { get; set; }
+        private Image _imgBase64Cache;
+        private bool _imgBase64Intentada = false;
+        // ═══════════════════════════════════════════════════════════════════════
+
         public Form3()
         {
             InitializeComponent();
+            this.btnAbrirArchivo.Region = System.Drawing.Region.FromHrgn(
+                CreateRoundRectRgn(0, 0, this.btnAbrirArchivo.Width, this.btnAbrirArchivo.Height, 15, 15));
             this.BackColor = BgCard;
-            this.MouseEnter += (s, e) => { this.BackColor = BgCardHover; this.Invalidate(); };
-            this.MouseLeave += (s, e) => { this.BackColor = BgCard; this.Invalidate(); };
+
+            SuscribirHoverRecursivo(this);
+            this.ControlAdded += (s, e) => SuscribirHoverRecursivo(this);
 
             btnCarpeta.Click += (s, e) => BotonAbrirCarpetaClick?.Invoke(this, e);
             btnAbrirArchivo.Click += (s, e) => BotonAbrirArchivoClick?.Invoke(this, e);
@@ -42,6 +65,103 @@ namespace YOUTUBE
                         | ControlStyles.OptimizedDoubleBuffer
                         | ControlStyles.ResizeRedraw
                         | ControlStyles.SupportsTransparentBackColor, true);
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // ═══ NUEVO: intenta cargar la imagen Base64 al PictureBox si no hay PNG ═══
+        // ═══════════════════════════════════════════════════════════════════════
+        public void AplicarImagenBase64SiFalta()
+        {
+            if (_imgBase64Intentada) return;
+            _imgBase64Intentada = true;
+
+            if (string.IsNullOrWhiteSpace(ImagenBase64)) return;
+            try
+            {
+                string limpio = ImagenBase64.Trim();
+                // Quitar prefijo "data:image/png;base64," si lo hubiera
+                int coma = limpio.IndexOf(',');
+                if (limpio.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && coma > 0)
+                    limpio = limpio.Substring(coma + 1);
+
+                byte[] bytes = Convert.FromBase64String(limpio);
+                using (var ms = new MemoryStream(bytes))
+                {
+                    _imgBase64Cache = Image.FromStream(ms);
+                }
+                if (picMiniatura != null && !picMiniatura.IsDisposed)
+                {
+                    picMiniatura.Image?.Dispose();
+                    picMiniatura.Image = _imgBase64Cache;
+                    picMiniatura.SizeMode = PictureBoxSizeMode.Zoom;
+                    picMiniatura.Refresh();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Form3.ImagenBase64] " + ex.Message);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // HOVER AMARILLO
+        // ═══════════════════════════════════════════════════════════════════════
+        private void SuscribirHoverRecursivo(Control raiz)
+        {
+            if (raiz == null) return;
+            if (EsControlExcluido(raiz)) return;
+
+            raiz.MouseEnter -= ControlHover_Enter;
+            raiz.MouseLeave -= ControlHover_Leave;
+            raiz.MouseEnter += ControlHover_Enter;
+            raiz.MouseLeave += ControlHover_Leave;
+
+            foreach (Control hijo in raiz.Controls)
+                SuscribirHoverRecursivo(hijo);
+        }
+
+        private static bool EsControlExcluido(Control c)
+        {
+            if (c == null) return true;
+            if (c is Button) return true;
+            if (c is PictureBox) return false;
+            if (c.Name == "btnEliminar") return true;
+            return false;
+        }
+
+        private void ControlHover_Enter(object sender, EventArgs e)
+        {
+            if (_hoverActivo) return;
+            _hoverActivo = true;
+            AplicarHover(true);
+        }
+
+        private void ControlHover_Leave(object sender, EventArgs e)
+        {
+            if (this.ClientRectangle.Contains(this.PointToClient(Cursor.Position)))
+                return;
+            if (!_hoverActivo) return;
+            _hoverActivo = false;
+            AplicarHover(false);
+        }
+
+        private void AplicarHover(bool activo)
+        {
+            try
+            {
+                this.BackColor = activo ? MezclarConAmarillo(BgCard) : BgCard;
+                this.Invalidate();
+            }
+            catch { }
+        }
+
+        private static Color MezclarConAmarillo(Color baseColor)
+        {
+            int a = AmarilloHover.A;
+            int r = (AmarilloHover.R * a + baseColor.R * (255 - a)) / 255;
+            int g = (AmarilloHover.G * a + baseColor.G * (255 - a)) / 255;
+            int b = (AmarilloHover.B * a + baseColor.B * (255 - a)) / 255;
+            return Color.FromArgb(baseColor.A, r, g, b);
         }
 
         private void Form3_DragEnter(object sender, DragEventArgs e)
@@ -101,9 +221,6 @@ namespace YOUTUBE
             return false;
         }
 
-        // ═══════════════════════════════════════════════════════════════
-        // FONDO REDONDEADO (SIN BORDE). Solo FillPath, nada de DrawPath.
-        // ═══════════════════════════════════════════════════════════════
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -147,6 +264,16 @@ namespace YOUTUBE
         private void btnEliminar_MouseLeave(object sender, EventArgs e)
         {
             btnEliminar.ForeColor = System.Drawing.SystemColors.ControlDark;
+        }
+
+        private void btnAbrirArchivo_MouseEnter(object sender, EventArgs e)
+        {
+            btnAbrirArchivo.BackColor = Color.Red;
+        }
+
+        private void btnAbrirArchivo_MouseLeave(object sender, EventArgs e)
+        {
+            btnAbrirArchivo.BackColor = Color.FromArgb(60, 110, 70);
         }
     }
 }

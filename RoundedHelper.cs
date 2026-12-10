@@ -60,14 +60,23 @@ namespace YOUTUBE
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
-        private static GraphicsPath CreateRoundedPath(Rectangle rect, int radius)
+        public static GraphicsPath CreateRoundedPath(Rectangle rect, int radius)
         {
             var path = new GraphicsPath();
-            if (radius <= 0) { path.AddRectangle(rect); return path; }
+            if (radius <= 0 || rect.Width <= 0 || rect.Height <= 0)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
 
             int d = radius * 2;
             if (d > rect.Width) d = rect.Width;
             if (d > rect.Height) d = rect.Height;
+            if (d <= 0)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
 
             path.AddArc(rect.X, rect.Y, d, d, 180, 90);
             path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
@@ -134,11 +143,20 @@ namespace YOUTUBE
         public static GraphicsPath RoundRect(Rectangle rect, int radius)
         {
             var path = new GraphicsPath();
-            if (radius <= 0) { path.AddRectangle(rect); return path; }
+            if (radius <= 0 || rect.Width <= 0 || rect.Height <= 0)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
 
             int d = radius * 2;
             if (d > rect.Width) d = rect.Width;
             if (d > rect.Height) d = rect.Height;
+            if (d <= 0)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
 
             path.AddArc(rect.X, rect.Y, d, d, 180, 90);
             path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
@@ -156,26 +174,39 @@ namespace YOUTUBE
                                                        int nRightRect, int nBottomRect,
                                                        int nWidthEllipse, int nHeightEllipse);
 
-        /// <summary>
-        /// Aplica Region redondeada SOLO al Form (ventana). No usar en controles
-        /// internos, porque Region produce bordes pixelados.
-        /// </summary>
-        public static void AplicarRegionForm(Form form, int radius = 30)
+        public static void AplicarRegionForm(Form form, Button btn, int radius = 30)
         {
-            if (form == null) return;
-            if (form.Width <= 0 || form.Height <= 0) return;
-            if (!form.IsHandleCreated) return;
-
-            try
+            if (form != null && form.Width > 0 && form.Height > 0 && form.IsHandleCreated)
             {
-                IntPtr hRgn = CreateRoundRectRgn(0, 0, form.Width + 1, form.Height + 1, radius * 2, radius * 2);
-                if (hRgn == IntPtr.Zero) return;
-                var nueva = Region.FromHrgn(hRgn);
-                var vieja = form.Region;
-                form.Region = nueva;
-                vieja?.Dispose();
+                try
+                {
+                    IntPtr hRgn = CreateRoundRectRgn(0, 0, form.Width + 1, form.Height + 1, radius * 2, radius * 2);
+                    if (hRgn != IntPtr.Zero)
+                    {
+                        var nueva = Region.FromHrgn(hRgn);
+                        var vieja = form.Region;
+                        form.Region = nueva;
+                        vieja?.Dispose();
+                    }
+                }
+                catch { }
             }
-            catch { }
+
+            if (btn != null && btn.Width > 0 && btn.Height > 0 && btn.IsHandleCreated)
+            {
+                try
+                {
+                    IntPtr hRgn = CreateRoundRectRgn(0, 0, btn.Width + 1, btn.Height + 1, radius * 2, radius * 2);
+                    if (hRgn != IntPtr.Zero)
+                    {
+                        var nueva = Region.FromHrgn(hRgn);
+                        var vieja = btn.Region;
+                        btn.Region = nueva;
+                        vieja?.Dispose();
+                    }
+                }
+                catch { }
+            }
         }
     }
 }
